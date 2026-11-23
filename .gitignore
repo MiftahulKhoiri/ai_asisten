@@ -11,3 +11,4 @@ pengaturan.json
 *.migrasi
 pengaturan.json.tmp
 android/build/
+asisten-boot.log

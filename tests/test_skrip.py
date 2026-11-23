@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 START = ROOT / "start.sh"
 LLAMA_SH = ROOT / "llama_server.sh"
 PASANG = ROOT / "deploy" / "pasang-layanan.sh"
+INSTALL = ROOT / "install.sh"
+UNINSTALL = ROOT / "uninstall.sh"
 BASH = shutil.which("bash")
 
 LLAMA_PALSU = """#!/usr/bin/env python3
@@ -73,7 +75,7 @@ def hidup(pid):
 @unittest.skipUnless(BASH and sys.platform != "win32", "butuh bash di Linux/macOS")
 class TestSintaks(unittest.TestCase):
     def test_bash_n(self):
-        for f in (START, LLAMA_SH, PASANG):
+        for f in (START, LLAMA_SH, PASANG, INSTALL, UNINSTALL, ROOT / "deploy" / "umum.sh"):
             with self.subTest(f=f.name):
                 r = subprocess.run([BASH, "-n", str(f)], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stderr)
@@ -81,11 +83,11 @@ class TestSintaks(unittest.TestCase):
     def test_bisa_dieksekusi(self):
         if not fs_mendukung_izin_eksekusi(ROOT):
             self.skipTest("sistem berkas ini tidak menyimpan izin eksekusi")
-        for f in (START, LLAMA_SH, PASANG):
+        for f in (START, LLAMA_SH, PASANG, INSTALL, UNINSTALL):
             self.assertTrue(
                 os.access(f, os.X_OK),
-                f"{f.name} belum bisa dieksekusi. Jalankan: chmod +x start.sh llama_server.sh deploy/pasang-layanan.sh "
-                "(dan, bila repo di-git: git update-index --chmod=+x start.sh llama_server.sh deploy/pasang-layanan.sh)")
+                f"{f.name} belum bisa dieksekusi. Jalankan: chmod +x start.sh llama_server.sh install.sh uninstall.sh "
+                "deploy/pasang-layanan.sh (dan, bila repo di-git: git update-index --chmod=+x <berkas>)")
 
 
 @unittest.skipUnless(BASH and sys.platform != "win32", "butuh bash di Linux/macOS")
@@ -455,7 +457,8 @@ class TestPasangLayanan(unittest.TestCase):
         e = {k: v for k, v in os.environ.items() if not k.startswith(("LLAMA_", "ASISTEN_"))}
         e.update(SYSTEMCTL=str(self.ctl), LOGINCTL=str(self.ctl),
                  SYSTEMD_USER_DIR=str(self.unit_dir), LLAMA_BIN=str(self.llama),
-                 ASISTEN_MODELS_DIR=str(self.dir / "models"))
+                 ASISTEN_MODELS_DIR=str(self.dir / "models"),
+                 ASISTEN_CATATAN=str(self.dir / "catatan"))
         e.update(env)
         return subprocess.run([BASH, str(PASANG), *arg], capture_output=True, text=True, env=e)
 
@@ -477,7 +480,8 @@ class TestPasangLayanan(unittest.TestCase):
         self.assertEqual(self.panggilan()[:2], [
             "--user daemon-reload",
             "--user enable --now llama-server.service ai-asisten.service"])
-        self.assertTrue(self.panggilan()[2].startswith("enable-linger"))
+        self.assertTrue(self.panggilan()[2].startswith("show-user"))
+        self.assertTrue(self.panggilan()[3].startswith("enable-linger"))
 
     def test_hapus(self):
         self.jalan()

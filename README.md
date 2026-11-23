@@ -14,21 +14,23 @@ Terminal hanya untuk menyalakan aplikasi dan menampilkan log.
 
 1. [Cara kerja](#cara-kerja)
 2. [Yang dibutuhkan](#yang-dibutuhkan)
-3. [Instalasi dari nol](#instalasi-dari-nol)
-4. [Menjalankan sehari-hari](#menjalankan-sehari-hari)
-5. [Alur sesi](#alur-sesi)
-6. [Skill (bisa digabung)](#skill-bisa-digabung)
-7. [Fitur web](#fitur-web)
-8. [Unggah berkas](#unggah-berkas)
-9. [Serah terima chat ke Agent](#serah-terima-chat-ke-agent)
-10. [Agent (tim beberapa model)](#agent-tim-beberapa-model)
-11. [Tools](#tools)
-12. [Pengaturan (variabel lingkungan)](#pengaturan-variabel-lingkungan)
-13. [Keamanan](#keamanan)
-14. [Berkas](#berkas)
-15. [Pengujian](#pengujian)
-16. [Pemecahan masalah](#pemecahan-masalah)
-17. [Batasan](#batasan)
+3. [Instalasi otomatis (`install.sh`)](#instalasi-otomatis-installsh)
+4. [Uninstall (`uninstall.sh`)](#uninstall-uninstallsh)
+5. [Instalasi dari nol](#instalasi-dari-nol) (cara manual)
+6. [Menjalankan sehari-hari](#menjalankan-sehari-hari)
+7. [Alur sesi](#alur-sesi)
+8. [Skill (bisa digabung)](#skill-bisa-digabung)
+9. [Fitur web](#fitur-web)
+10. [Unggah berkas](#unggah-berkas)
+11. [Serah terima chat ke Agent](#serah-terima-chat-ke-agent)
+12. [Agent (tim beberapa model)](#agent-tim-beberapa-model)
+13. [Tools](#tools)
+14. [Pengaturan (variabel lingkungan)](#pengaturan-variabel-lingkungan)
+15. [Keamanan](#keamanan)
+16. [Berkas](#berkas)
+17. [Pengujian](#pengujian)
+18. [Pemecahan masalah](#pemecahan-masalah)
+19. [Batasan](#batasan)
 
 ## Cara kerja
 
@@ -77,8 +79,89 @@ isi alamatnya, atau nyalakan `./llama_server.sh`, lalu muat ulang daftar model.
 | `bubblewrap` (`bwrap`) | Wajib untuk uji jalan Agent | sandbox filesystem dan namespace; tanpa ini program Agent tidak dijalankan |
 | `node` (Node.js) | Opsional | hanya untuk pemeriksaan sintaks JS saat pengujian |
 
+## Instalasi otomatis (`install.sh`)
+
+Satu perintah memasang semuanya: paket sistem, llama.cpp (`llama-server`), model `.gguf` bawaan,
+dan layanan supaya menyala otomatis. Bisa di Raspberry Pi OS / Debian / Ubuntu (apt + systemd) dan
+di **Termux** (Android). Jalankan **tanpa** `sudo`; skrip memanggil `sudo` sendiri hanya untuk `apt`.
+
+```bash
+cd ~
+git clone https://github.com/MiftahulKhoiri/ai_asisten
+cd ai_asisten
+bash install.sh                 # atau pilih mode di bawah
+```
+
+Pilih mode sesuai peran perangkat:
+
+| Mode | Untuk | Yang dipasang |
+|---|---|---|
+| `--lengkap` (bawaan) | satu perangkat dengan RAM 4 GB ke atas | paket, llama.cpp, model, layanan `llama-server` + `ai-asisten` |
+| `--web-saja` | Pi 1 GB, VPS kecil, atau HP (Termux) | paket kecil saja + layanan `ai-asisten`; otaknya llama-server di perangkat lain |
+| `--llama-saja` | Pi/PC 8 GB yang jadi "otak" | llama.cpp, model, layanan `llama-server` yang terbuka di jaringan (`0.0.0.0`) |
+
+Contoh dua perangkat (lihat juga [Cara 4](#cara-4-llama-server-di-pc-terpisah---host-0000)):
+
+```bash
+# di Pi 8 GB (otak)
+./install.sh --llama-saja
+# di Pi 1 GB atau Termux (server web); alamat = IP Pi 8 GB
+./install.sh --web-saja --llama-url http://192.168.1.20:8080
+```
+
+Opsi lain:
+
+| Opsi | Fungsi |
+|---|---|
+| `--llama-url URL` | alamat llama-server untuk `--web-saja` (bisa juga diisi nanti di web: **Atur koneksi**) |
+| `--host ALAMAT`, `--port N` | alamat bind dan port llama-server (bawaan `127.0.0.1`/`0.0.0.0` untuk `--llama-saja`, port `8080`) |
+| `--model URL` | unduh model `.gguf` lain. Tanpa opsi ini, Qwen3-1.7B Q4_K_M diunduh **hanya bila** folder model masih kosong |
+| `--tanpa-model`, `--tanpa-paket`, `--tanpa-layanan` | lewati langkah itu |
+| `--ya` | jawab "ya" untuk semua pertanyaan |
+| `--uji-kering` | tampilkan apa yang akan dilakukan tanpa mengubah apa pun (disarankan dicoba dulu) |
+
+Yang dilakukan, berurutan (langkah yang sudah beres dilewati, jadi aman diulang):
+
+1. **Paket sistem** yang belum ada saja. apt: `git python3 bubblewrap ca-certificates`, ditambah
+   `build-essential cmake libcurl4-openssl-dev wget` bila memakai llama-server. Termux: `python git`,
+   ditambah `llama-cpp wget`.
+2. **Python** dicek minimal 3.9. Tidak ada paket pip.
+3. **llama-server**: dipakai yang sudah ada (`LLAMA_BIN`, `~/llama.cpp/build/bin/`, atau di `PATH`).
+   Bila belum ada, llama.cpp di-clone ke `~/llama.cpp` lalu dibangun (target `llama-server` saja;
+   RAM di bawah 2 GB memakai 1 job). Termux memakai paket `llama-cpp`.
+4. **Model** diunduh ke `~/models` (lanjut bila terputus: berkas `.part`).
+5. **Izin eksekusi** semua skrip.
+6. **Nyala otomatis**: systemd tingkat-pengguna lewat `deploy/pasang-layanan.sh`, atau di Termux
+   skrip `~/.termux/boot/ai_asisten.sh` (butuh aplikasi **Termux:Boot** dari F-Droid, dibuka sekali).
+
+Semua yang **dipasang oleh skrip ini** (llama.cpp hasil clone, model yang diunduh, linger, skrip
+Termux:Boot) dicatat di `~/.config/ai_asisten.pasang`. Dari catatan itu `uninstall.sh` tahu mana
+yang boleh dihapus, sehingga llama.cpp atau model yang kamu pasang sendiri tidak ikut terhapus.
+
+## Uninstall (`uninstall.sh`)
+
+Bertahap, dari yang paling aman:
+
+```bash
+./uninstall.sh                # hentikan aplikasi + hapus layanan nyala-otomatis (data aman)
+./uninstall.sh --data         # + hapus data aplikasi (dicadangkan dulu)
+./uninstall.sh --semua        # + --data, lalu ditanya satu per satu: Agent, sampah, llama.cpp, model
+./uninstall.sh --semua --uji-kering   # lihat dulu apa yang akan dihapus
+```
+
+| Tingkat | Yang dihapus |
+|---|---|
+| (tanpa opsi) | layanan systemd `ai-asisten`/`llama-server` atau skrip Termux:Boot, lalu proses AI Asisten yang masih jalan dihentikan dengan rapi (model dibongkar dulu). Linger dimatikan hanya bila dulu dinyalakan oleh skrip ini **dan** tidak ada layanan pengguna lain |
+| `--data` | `.token`, `pengaturan.json`, `riwayat/`, `prompt/`, `unggahan/`, `aksi.log*`, `llama-server.log`, `~/.config/ai_asisten.env`. Sebelumnya dibuat arsip `~/ai_asisten-cadangan-WAKTU.tar.gz` (matikan dengan `--tanpa-cadangan`) |
+| `--semua` | ditanya satu per satu: `~/agent_kerja` (hasil kerja Agent) dan `~/.sampah_asisten` (ikut dicadangkan), lalu llama.cpp dan model **yang tercatat dipasang `install.sh`** (tidak dicadangkan karena besar dan bisa diunduh lagi) |
+
+Tidak pernah dihapus: folder proyek itu sendiri (hapus sendiri dengan `rm -rf ~/ai_asisten` bila
+perlu), paket sistem (mungkin dipakai program lain), serta apa pun di luar folder home dan folder
+proyek. Tanpa terminal (mis. dijalankan dari skrip lain) dan tanpa `--ya`, uninstall otomatis batal.
+
 ## Instalasi dari nol
 
+Cara manual, langkah demi langkah (yang dikerjakan `install.sh` secara otomatis).
 Semua perintah dijalankan di terminal Raspberry Pi (lewat SSH juga boleh).
 
 ### 1. Siapkan sistem
@@ -284,7 +367,9 @@ cd ~/ai_asisten
 ```
 
 Skrip memasang dua layanan systemd tingkat-pengguna (tanpa sudo): `llama-server` dan
-`ai-asisten`. Keduanya langsung menyala dan aktif setiap Pi boot, bahkan sebelum kamu login
+`ai-asisten` (`install.sh` memanggil skrip ini otomatis). Pakai `--web-saja` untuk hanya `ai-asisten`
+(llama-server di perangkat lain, alamatnya dari `LLAMA_BASE_URL` atau diatur di web) atau
+`--llama-saja` untuk hanya `llama-server` (tambahkan `LLAMA_HOST=0.0.0.0` agar bisa dipakai perangkat lain). Keduanya langsung menyala dan aktif setiap Pi boot, bahkan sebelum kamu login
 (lewat `loginctl enable-linger`; bila gagal, skrip menampilkan perintah `sudo` yang perlu dijalankan).
 
 | Perintah | Fungsi |
@@ -299,7 +384,8 @@ Skrip memasang dua layanan systemd tingkat-pengguna (tanpa sudo): `llama-server`
 Pengaturan tambahan (misalnya `ASISTEN_LOG_MAKS_KB` atau `ASISTEN_TOOLS`) ditaruh di
 `~/.config/ai_asisten.env`, satu baris `NAMA=nilai`, lalu `systemctl --user restart ai-asisten`.
 
-Layanan `llama-server` bawaan hanya mendengarkan `127.0.0.1`. Bila model dijalankan di PC lain, lihat [Cara 4](#cara-4-llama-server-di-pc-terpisah---host-0000).
+Layanan `llama-server` bawaan hanya mendengarkan `127.0.0.1` (ubah dengan `LLAMA_HOST`; API key ditaruh
+sebagai `LLAMA_API_KEY=...` di `~/.config/ai_asisten.env`). Bila model dijalankan di PC lain, lihat [Cara 4](#cara-4-llama-server-di-pc-terpisah---host-0000).
 
 Catatan: jalur proyek, llama-server, dan folder model tidak boleh mengandung spasi; pasang ulang
 bila jalurnya berubah. Jangan menjalankan `start.sh` bersamaan dengan layanan (port bentrok):
@@ -420,8 +506,8 @@ supaya RAM 8 GB di PC model tidak penuh. Server web tidak ikut menanggung beban 
    python3 asisten.py                 # atau: ./start.sh --tanpa-llama
    ```
 
-   Jangan memakai `./deploy/pasang-layanan.sh` di perangkat ini: skrip itu memasang dan menyalakan
-   llama-server lokal juga, yang di sini tidak ada atau tidak dibutuhkan.
+   Untuk menyala otomatis di perangkat ini pakai `./install.sh --web-saja --llama-url http://192.168.1.50:8080`
+   (atau `./deploy/pasang-layanan.sh --web-saja`), bukan mode bawaan yang juga menyalakan llama-server lokal.
 3. Buka web → **Atur koneksi** → ubah koneksi utama: isi **Alamat** `http://192.168.1.50:8080`, pilih jenis
    **llama-server**, dan isi **API key** sama dengan kunci di PC model → **Uji koneksi** → **Simpan**. Alamat dan kunci tersimpan di
    server web, jadi cukup diisi sekali.
@@ -1310,7 +1396,9 @@ di alamat itu dan tidak menyalakan yang lokal.
 | `llama_server.sh` | menyalakan llama-server di terminal sendiri: banner alamat/port, log lengkap, opsi `--port --host --models-dir --ctx --api-key` |
 | `start.sh` | jalan pintas: menjalankan `llama_server.sh` (bila perlu) lalu asisten, dengan satu perintah |
 | `web/koneksi.js`, `koneksi.css` | dialog **Atur koneksi**: daftar koneksi (lokal/online), tambah, ubah, hapus, uji |
-| `deploy/` | `pasang-layanan.sh` dan templat unit systemd (`*.service.in`) |
+| `install.sh` | instalasi otomatis dari nol (mode `--lengkap` / `--web-saja` / `--llama-saja`, apt atau Termux) |
+| `uninstall.sh` | uninstall bertahap (layanan, `--data` dengan cadangan, `--semua`) |
+| `deploy/` | `pasang-layanan.sh`, templat unit systemd (`*.service.in`), dan `umum.sh` (fungsi bersama ketiga skrip) |
 | `.github/workflows/tests.yml` | CI GitHub: menjalankan pengujian di Python 3.9, 3.11, 3.13 |
 | `tests/` | pengujian otomatis (`unittest`) |
 | `cli_lama.py` | versi CLI lama (tanpa web), masih bisa dipakai, dan memakai pengaman perintah yang sama. Contoh: `python3 cli_lama.py "cek suhu CPU"` |
@@ -1337,7 +1425,8 @@ kotak uji jalan: environment bersih, batas memori/berkas/waktu, jaringan diputus
 akses jaringan server: penyaring alamat, kunci token salah, header aman (`tests/test_jaringan.py`), dan perintah shell yang disamarkan (`tests/test_samar.py`),
 rotasi `aksi.log` (`tests/test_aksilog.py`), pengaturan koneksi dan API key (`tests/test_koneksi.py` dengan server model palsu, termasuk lokal + online sekaligus,
 yang meminta kunci, mengalihkan, dan berpura-pura router atau bukan; `tests/koneksi_smoke.js` butuh `node`), serta `start.sh`,
-`llama_server.sh`, dan `deploy/pasang-layanan.sh` (`tests/test_skrip.py`, memakai llama-server dan systemctl palsu; butuh `bash`).
+`llama_server.sh`, dan `deploy/pasang-layanan.sh` (`tests/test_skrip.py`, memakai llama-server dan systemctl palsu; butuh `bash`),
+serta `install.sh` dan `uninstall.sh` (`tests/test_pasang.py`, di HOME dan folder proyek sementara; dilewati bila dijalankan sebagai root).
 Tidak butuh model termuat dan tidak butuh llama-server menyala.
 
 Setiap push ke GitHub menjalankan pengujian yang sama lewat GitHub Actions

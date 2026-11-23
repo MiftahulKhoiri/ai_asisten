@@ -28,5 +28,8 @@ jobs:
         run: |
           bash -n start.sh
           bash -n deploy/pasang-layanan.sh
+          bash -n deploy/umum.sh
+          bash -n install.sh
+          bash -n uninstall.sh
       - name: Jalankan pengujian
         run: python -m unittest discover -s tests -v

@@ -6,7 +6,7 @@ Wants=llama-server.service
 [Service]
 Type=simple
 WorkingDirectory=@DIR@
-Environment=LLAMA_BASE_URL=http://127.0.0.1:@PORT@
+Environment=LLAMA_BASE_URL=@LLAMA_URL@
 Environment=ASISTEN_MODELS_DIR=@MODELS_DIR@
 Environment=ASISTEN_CTX=@CTX@
 # Pengaturan tambahan (opsional), satu baris NAMA=nilai, mis. ASISTEN_LOG_MAKS_KB=2048

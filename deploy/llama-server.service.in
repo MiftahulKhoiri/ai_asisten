@@ -4,7 +4,9 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=@LLAMA_BIN@ --models-dir @MODELS_DIR@ --host 127.0.0.1 --port @PORT@ -c @CTX@ --jinja
+# LLAMA_API_KEY (opsional, disarankan bila --host bukan 127.0.0.1), satu baris NAMA=nilai
+EnvironmentFile=-%h/.config/ai_asisten.env
+ExecStart=@LLAMA_BIN@ --models-dir @MODELS_DIR@ --host @HOST@ --port @PORT@ -c @CTX@ --jinja
 Restart=on-failure
 RestartSec=5
 
